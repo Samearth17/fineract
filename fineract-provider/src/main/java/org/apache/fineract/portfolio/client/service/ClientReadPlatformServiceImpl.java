@@ -285,7 +285,7 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         final String hierarchy = currentUser.getOffice().getHierarchy();
         final String hierarchySearchString = hierarchy + "%";
 
-        final String sql = "select " + this.membersOfGroupMapper.schema() + " where o.hierarchy like ? and pgc.group_id = ?";
+        final String sql = "select " + this.membersOfGroupMapper.groupSchema() + " where o.hierarchy like ? and pgc.group_id = ?";
 
         return this.jdbcTemplate.query(sql, this.membersOfGroupMapper, hierarchySearchString, groupId); // NOSONAR
     }
@@ -297,7 +297,7 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         final String hierarchy = currentUser.getOffice().getHierarchy();
         final String hierarchySearchString = hierarchy + "%";
 
-        final String sql = "select " + this.membersOfGroupMapper.schema()
+        final String sql = "select " + this.membersOfGroupMapper.groupSchema()
                 + " where o.hierarchy like ? and pgc.group_id = ? and c.status_enum = ? ";
 
         return this.jdbcTemplate.query(sql, this.membersOfGroupMapper, // NOSONAR
@@ -359,7 +359,6 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             sqlBuilder.append("from m_client c ");
             sqlBuilder.append("join m_office o on o.id = c.office_id ");
             sqlBuilder.append("left join m_client_non_person cnp on cnp.client_id = c.id ");
-            sqlBuilder.append("join m_group_client pgc on pgc.client_id = c.id ");
             sqlBuilder.append("left join m_staff s on s.id = c.staff_id ");
             sqlBuilder.append("left join m_savings_product sp on sp.id = c.default_savings_product ");
             sqlBuilder.append("left join m_office transferToOffice on transferToOffice.id = c.transfer_to_office_id ");
@@ -379,6 +378,10 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
 
         private String schema() {
             return this.schema;
+        }
+
+        private String groupSchema() {
+            return this.schema + "join m_group_client pgc on pgc.client_id = c.id ";
         }
 
         @Override
@@ -487,7 +490,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         final String hierarchySearchString = hierarchy + "%";
 
         final String sql = "select " + this.membersOfGroupMapper.schema()
-                + " left join m_group g on pgc.group_id=g.id where o.hierarchy like ? and g.parent_id = ? and c.status_enum = ? group by c.id";
+                + " where o.hierarchy like ? and exists (select 1 from m_group_client pgc join m_group g on g.id = pgc.group_id"
+                + " where pgc.client_id = c.id and g.parent_id = ?) and c.status_enum = ?";
 
         return this.jdbcTemplate.query(sql, this.membersOfGroupMapper, // NOSONAR
                 hierarchySearchString, centerId, ClientStatus.ACTIVE.getValue());
